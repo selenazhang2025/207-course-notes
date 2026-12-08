@@ -27,19 +27,104 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+' Design decisions taken below (all are defensible; these are the trade-offs
+' the questions ask you to argue for):
+'
+'  1. Book vs DVD: kept as separate classes rather than one class with a
+'     loanPeriodDays field. The spec only distinguishes them by loan period
+'     today, so a field would also work -- but separate classes leave room for
+'     the behaviour that really does differ later (a DVD has a region code, a
+'     Book has an ISBN). The cost is two near-identical classes.
+'  2. Reference-only items: modelled with a Borrowable INTERFACE that only Book
+'     and DVD realize, rather than a "canBeBorrowed" flag. Reference-only items
+'     then simply do not have a borrow() operation, so the restriction is
+'     enforced by the type system instead of by a runtime check.
+'  3. Member and Librarian share a Person supertype: both are people the library
+'     knows by name. The spec gives them no shared behaviour, so this is the
+'     weakest of the three decisions -- it buys a common type for "people the
+'     library knows about" and little else.
+'  4. A Loan class records who has what and when it is due. This is the answer to
+'     Question 2: Loan knows whether an item is on loan. The alternative is for
+'     Item to hold a boolean, which is simpler to read but loses the due date,
+'     the borrower, and the history.
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+interface Borrowable {
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class Book {
+  - isbn : String
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class Dvd {
+  - regionCode : int
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+}
 
-' TODO: add the arrows between all of your types.
+class ReferenceItem {
+}
+
+abstract class Person {
+  - name : String
+  + getName() : String
+}
+
+class Member {
+  - memberNumber : String
+  - lateFee : double
+  + logIn(memberNumber : String) : boolean
+  + placeHold(item : Borrowable) : Hold
+  + getLateFee() : double
+}
+
+class Librarian {
+  - staffNumber : String
+  + addItem(item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Loan {
+  - dueDate : LocalDate
+  + getDueDate() : LocalDate
+  + isOverdue() : boolean
+}
+
+class Hold {
+  - placedOn : LocalDate
+  + getItem() : Borrowable
+  + getMember() : Member
+}
+
+class Library {
+  + addItem(item : Item) : void
+  + findItem(catalogueNumber : String) : Item
+}
+
+' Generalizations: the three kinds of item, and the two kinds of person.
+Item <|-- Book
+Item <|-- Dvd
+Item <|-- ReferenceItem
+Person <|-- Member
+Person <|-- Librarian
+
+' Realizations: only Book and DVD can be borrowed. ReferenceItem deliberately
+' does NOT realize Borrowable, which is how "cannot be borrowed at all" is said
+' in the diagram.
+Borrowable <|.. Book
+Borrowable <|.. Dvd
+
+' Associations.
+Library --> Item : catalogues
+Library --> Person : knows
+Loan --> Borrowable : is for
+Loan --> Member : is to
+Hold --> Borrowable : is for
+Hold --> Member : placed by
+Member --> Hold : places
+Librarian --> Library : adds items to
 
 @enduml
