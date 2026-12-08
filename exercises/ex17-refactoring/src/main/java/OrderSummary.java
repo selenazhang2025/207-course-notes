@@ -43,6 +43,20 @@ import java.util.Locale;
  */
 public class OrderSummary {
 
+  /** An item costing at least this much counts as a "premium" item. */
+  private static final double PREMIUM_ITEM_THRESHOLD = 100.0;
+
+  /** An order is discounted only once its subtotal is strictly above this. */
+  private static final double DISCOUNT_THRESHOLD = 200.0;
+
+  /** The fraction of the subtotal taken off when the discount applies. */
+  private static final double DISCOUNT_RATE = 0.10;
+
+  /** The tax rate charged on the discounted amount. */
+  private static final double TAX_RATE = 0.13;
+
+  private static final String SEPARATOR = "----------------------";
+
   /**
    * Builds a human-readable, multi-line summary of an order.
    *
@@ -56,38 +70,87 @@ public class OrderSummary {
    * @return the formatted summary, with lines separated by {@code \n}
    */
   public static String summarize(String customer, String[] itemNames, double[] itemPrices) {
-    // TODO (Slide Statements, 13.6): these three declarations are a long way from
-    //      the code that first uses them. Slide each one down to its first use.
-    double subtotal = 0.0;
-    int premiumCount = 0;
-    double discount = 0.0;
+    double subtotal = subtotalOf(itemPrices);
+    double discount = discountFor(subtotal);
+    double taxable = subtotal - discount;
+    double tax = taxable * TAX_RATE;
+    double total = taxable + tax;
+    int premiumCount = countPremiumItems(itemPrices);
 
-    // TODO (Split Loop, 13.5): this single loop does two unrelated jobs —
-    //      accumulating the subtotal and counting premium items. Split it into
-    //      two loops, then consider Extract Method (13.2) on each one.
-    for (int i = 0; i < itemPrices.length; i++) {
-      subtotal += itemPrices[i];
-      if (itemPrices[i] >= 100.0) {
+    return buildReport(
+        customer, itemNames, itemPrices, premiumCount, subtotal, discount, tax, total);
+  }
+
+  /**
+   * Returns the sum of all the item prices.
+   *
+   * @param itemPrices the price of each item
+   * @return the total of the prices, or 0 if there are none
+   */
+  private static double subtotalOf(double[] itemPrices) {
+    double subtotal = 0.0;
+    for (double price : itemPrices) {
+      subtotal += price;
+    }
+    return subtotal;
+  }
+
+  /**
+   * Returns how many of the items are premium ones.
+   *
+   * @param itemPrices the price of each item
+   * @return the number of prices at or above {@link #PREMIUM_ITEM_THRESHOLD}
+   */
+  private static int countPremiumItems(double[] itemPrices) {
+    int premiumCount = 0;
+    for (double price : itemPrices) {
+      if (price >= PREMIUM_ITEM_THRESHOLD) {
         premiumCount++;
       }
     }
+    return premiumCount;
+  }
 
-    // TODO: replace the magic numbers below with named constants.
-    if (subtotal > 200.0) {
-      discount = subtotal * 0.10;
+  /**
+   * Returns the discount earned by an order with the given subtotal.
+   *
+   * @param subtotal the order's subtotal
+   * @return the amount to take off, or 0 if the order does not qualify
+   */
+  private static double discountFor(double subtotal) {
+    if (subtotal > DISCOUNT_THRESHOLD) {
+      return subtotal * DISCOUNT_RATE;
     }
-    double taxable = subtotal - discount;
-    double tax = taxable * 0.13;
-    double total = taxable + tax;
+    return 0.0;
+  }
 
-    // TODO (Extract Method, 13.2): everything from here down is one job —
-    //      formatting the report. Pull it out into its own well-named method
-    //      (and the per-item line into a second one).
+  /**
+   * Formats the whole summary from figures that have already been calculated.
+   *
+   * @param customer the customer's name
+   * @param itemNames the name of each item, in order
+   * @param itemPrices the price of each item, in the same order as {@code itemNames}
+   * @param premiumCount how many items are premium ones
+   * @param subtotal the total before the discount
+   * @param discount the amount taken off
+   * @param tax the tax charged on the discounted amount
+   * @param total the final amount due
+   * @return the formatted summary
+   */
+  private static String buildReport(
+      String customer,
+      String[] itemNames,
+      double[] itemPrices,
+      int premiumCount,
+      double subtotal,
+      double discount,
+      double tax,
+      double total) {
     StringBuilder report = new StringBuilder();
     report.append("Order summary for ").append(customer).append("\n");
-    report.append("----------------------\n");
+    report.append(SEPARATOR).append("\n");
     for (int i = 0; i < itemNames.length; i++) {
-      report.append(String.format(Locale.US, "%s: $%.2f\n", itemNames[i], itemPrices[i]));
+      report.append(formatItemLine(itemNames[i], itemPrices[i]));
     }
     report.append(String.format(Locale.US, "Items: %d\n", itemNames.length));
     report.append(String.format(Locale.US, "Premium items: %d\n", premiumCount));
@@ -96,5 +159,16 @@ public class OrderSummary {
     report.append(String.format(Locale.US, "Tax: $%.2f\n", tax));
     report.append(String.format(Locale.US, "Total: $%.2f", total));
     return report.toString();
+  }
+
+  /**
+   * Formats the line describing a single item, newline included.
+   *
+   * @param name the item's name
+   * @param price the item's price
+   * @return a line of the form {@code "Widget: $10.00\n"}
+   */
+  private static String formatItemLine(String name, double price) {
+    return String.format(Locale.US, "%s: $%.2f\n", name, price);
   }
 }
